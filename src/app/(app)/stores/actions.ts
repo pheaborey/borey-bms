@@ -6,15 +6,24 @@ import { requireUser, DEFAULT_SETTINGS } from "@/lib/server";
 import { clearSession, createSession } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { errorMessage, redact } from "@/lib/env";
+
+type CreateStoreState = { error?: string; ok?: boolean } | null;
 
 function slug(name: string) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "store";
 }
 
-export async function createStore(_: any, formData: FormData) {
+function isUniqueConstraintViolation(error: unknown) {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
+}
+
+export async function createStore(_: CreateStoreState, formData: FormData): Promise<Exclude<CreateStoreState, null>> {
   const { user } = await requireUser("stores", true);
   const name = String(formData.get("name")||"").trim();
   if (!name || name.length > 80) return { error: "Store name is required (max 80 chars)." };
+  const [existingName] = await db().select({ id: stores.id }).from(stores).where(eq(stores.name, name));
+  if (existingName) return { error: "A store with this name already exists." };
   const base = slug(name);
   let id = base;
   for (let i=1; i<50; i++) {
@@ -22,15 +31,22 @@ export async function createStore(_: any, formData: FormData) {
     if (!ex) break;
     id = `${base}-${i}`;
   }
+  const settings = Object.entries({ ...DEFAULT_SETTINGS, company_name: name }).map(([key, value]) => ({
+    storeId: id,
+    key,
+    value,
+  }));
   try {
-    await db().transaction(async (tx) => {
-      await tx.insert(stores).values({ id, name });
-      const defs = { ...DEFAULT_SETTINGS, company_name: name };
-      for (const [k,v] of Object.entries(defs)) await tx.insert(settingsTable).values({ storeId:id, key:k, value:v }).onConflictDoNothing();
-      // copy current admin into new store so it can be accessed
-      await tx.insert(users).values({ storeId:id, username:user.username, passwordHash:user.passwordHash, fullName:user.fullName, email:user.email, role:"admin", active:true });
-    });
-  } catch { return { error: "Could not create store (name may exist)." }; }
+    await db().batch([
+      db().insert(stores).values({ id, name }),
+      db().insert(settingsTable).values(settings),
+      db().insert(users).values({ storeId:id, username:user.username, passwordHash:user.passwordHash, fullName:user.fullName, email:user.email, role:"admin", active:true }),
+    ]);
+  } catch (error) {
+    console.error("Store creation failed:", redact(errorMessage(error)));
+    if (isUniqueConstraintViolation(error)) return { error: "A store with this name or ID already exists." };
+    return { error: "Store creation failed. Please try again or contact support." };
+  }
   revalidatePath("/stores");
   return { ok: true };
 }

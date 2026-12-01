@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { createStore } from "./actions";
 
 export function CreateStoreForm({ labels }: { labels: Record<string,string> }) {
-  const [state, action, pending] = useActionState(createStore, null as any);
+  const [state, action, pending] = useActionState(createStore, null);
   return <form action={action} className="flex flex-wrap gap-3 items-end">
     {state?.error && <div className="w-full bg-red-50 text-red-700 p-3 rounded-lg text-sm">{state.error}</div>}
     {state?.ok && <div className="w-full bg-green-50 text-green-700 p-3 rounded-lg text-sm">{labels.created}</div>}
