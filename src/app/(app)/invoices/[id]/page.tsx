@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { PrintButton } from "@/components/PrintButton";
+import { isWebsiteOrder, isWebsiteOrderStatus } from "@/lib/web-orders";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const [sale] = await db().select({
     id: sales.id, number: sales.number, saleDate: sales.saleDate, subtotal: sales.subtotal, discount: sales.discount,
     taxRate: sales.taxRate, tax: sales.tax, total: sales.total, paid: sales.paid, changeDue: sales.changeDue,
-    paymentMethod: sales.paymentMethod, status: sales.status, notes: sales.notes,
+    paymentMethod: sales.paymentMethod, status: sales.status, fulfillmentStatus: sales.fulfillmentStatus, notes: sales.notes,
     customerName: customers.name, customerAddress: customers.address, customerPhone: customers.phone, customerCompany: customers.company,
     seller: users.fullName,
   }).from(sales)
@@ -24,6 +25,8 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     .where(and(eq(sales.id, id), eq(sales.storeId, user.storeId)));
   if (!sale) notFound();
   const items = await db().select().from(saleItems).where(and(eq(saleItems.saleId, id), eq(saleItems.storeId, user.storeId)));
+  const websiteOrder = isWebsiteOrder(sale.notes);
+  const fulfillmentStatus = isWebsiteOrderStatus(sale.fulfillmentStatus) ? sale.fulfillmentStatus : "pending";
   return <div>
     <div className="print:hidden"><PageHeader title={sale.number} subtitle={t("invoice")} actions={<div className="flex gap-2"><Link href="/invoices" className="btn btn-ghost">{t("back")}</Link><PrintButton label={t("print")} /></div>} /></div>
     <div className="card p-6 sm:p-8 print:shadow-none print:border-0">
@@ -39,6 +42,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           <div className="text-sm text-[var(--muted)]">{sale.number}</div>
           <div className="text-sm text-[var(--muted)]">{sale.saleDate}</div>
           <div className="mt-2"><span className={`badge ${sale.status==="paid"?"badge-ok":"badge-bad"}`}>{t(sale.status)}</span></div>
+          {websiteOrder && <div className="mt-2 text-sm">{t("order_status")}: <span className="font-medium">{t(fulfillmentStatus)}</span></div>}
         </div>
       </div>
       <div className="grid sm:grid-cols-2 gap-6 mb-8 text-sm">

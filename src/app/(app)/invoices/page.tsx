@@ -4,6 +4,7 @@ import { sales, customers } from "@/lib/db/schema";
 import { and, desc, eq, ilike, or } from "drizzle-orm";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
+import { isWebsiteOrder, isWebsiteOrderStatus } from "@/lib/web-orders";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const q = (await searchParams).q?.trim() || "";
   const rows = await db().select({
     id: sales.id, number: sales.number, saleDate: sales.saleDate, total: sales.total,
-    status: sales.status, paymentMethod: sales.paymentMethod, customerName: customers.name,
+    status: sales.status, fulfillmentStatus: sales.fulfillmentStatus, notes: sales.notes,
+    paymentMethod: sales.paymentMethod, customerName: customers.name,
   }).from(sales).leftJoin(customers, and(eq(sales.customerId, customers.id), eq(customers.storeId, user.storeId)))
     .where(eq(sales.storeId, user.storeId)).orderBy(desc(sales.id)).limit(300);
   const filtered = q ? rows.filter(r => r.number.toLowerCase().includes(q.toLowerCase()) || (r.customerName||"").toLowerCase().includes(q.toLowerCase())) : rows;
@@ -25,7 +27,13 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       </tr></thead><tbody>
         {filtered.map(r => <tr key={r.id}>
           <td className="font-medium">{r.number}</td><td>{r.saleDate}</td><td>{r.customerName||"—"}</td><td>{t(r.paymentMethod)}</td>
-          <td><span className={`badge ${r.status==="paid"?"badge-ok":"badge-bad"}`}>{t(r.status)}</span></td>
+          <td>{isWebsiteOrder(r.notes)
+            ? <div className="flex flex-col items-start gap-1">
+              <span className={`badge ${r.fulfillmentStatus === "completed" ? "badge-ok" : r.fulfillmentStatus === "cancelled" ? "badge-bad" : "badge-warn"}`}>{t(isWebsiteOrderStatus(r.fulfillmentStatus) ? r.fulfillmentStatus : "pending")}</span>
+              <span className="text-xs text-[var(--muted)]">{t("sale_status")}: {t(r.status)}</span>
+            </div>
+            : <span className={`badge ${r.status==="paid"?"badge-ok":"badge-bad"}`}>{t(r.status)}</span>}
+          </td>
           <td className="text-right">{fmtMoney(r.total, settings)}</td>
           <td className="text-right"><Link href={`/invoices/${r.id}`} className="btn btn-ghost">{t("view")}</Link></td>
         </tr>)}

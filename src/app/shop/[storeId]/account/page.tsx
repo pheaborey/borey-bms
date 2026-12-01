@@ -6,6 +6,8 @@ import { saleItems, sales } from "@/lib/db/schema";
 import { formatMoney } from "@/lib/format";
 import { getStorefrontCustomer, getStorefrontStore } from "@/lib/storefront";
 import { logoutStorefrontAccount } from "../account/actions";
+import { isWebsiteOrder } from "@/lib/web-orders";
+import { t, type Lang } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,7 @@ export default async function StorefrontAccountPage({ params }: { params: Promis
     number: sales.number,
     date: sales.saleDate,
     status: sales.status,
+    fulfillmentStatus: sales.fulfillmentStatus,
     total: sales.total,
     notes: sales.notes,
   }).from(sales).where(and(
@@ -40,6 +43,7 @@ export default async function StorefrontAccountPage({ params }: { params: Promis
     : [];
   const itemsByOrder = new Map<number, typeof items>();
   for (const item of items) itemsByOrder.set(item.saleId, [...(itemsByOrder.get(item.saleId) || []), item]);
+  const lang = (shop.settings.language || "en") as Lang;
 
   return <main className="min-h-screen bg-[#f7f8f6]">
     <header className="border-b border-[#e5e9e4] bg-white">
@@ -61,7 +65,12 @@ export default async function StorefrontAccountPage({ params }: { params: Promis
         {orders.map(order => <article key={order.id} className="rounded-2xl border border-[#e3e8e2] bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#edf0ec] pb-4">
             <div><p className="text-xs font-medium uppercase tracking-wide text-[#718078]">{order.date}</p><h2 className="mt-1 font-semibold text-[#183f33]">{order.number}</h2></div>
-            <div className="text-right"><span className={`badge ${order.status === "pending" ? "badge-warn" : order.status === "paid" ? "badge-ok" : "badge-bad"}`}>{order.status}</span><p className="mt-2 font-semibold">{formatMoney(Number(order.total), shop.settings.currency || "USD")}</p></div>
+            <div className="text-right">
+              {isWebsiteOrder(order.notes)
+                ? <span className={`badge ${order.fulfillmentStatus === "completed" ? "badge-ok" : order.fulfillmentStatus === "cancelled" ? "badge-bad" : "badge-warn"}`}>{t(lang, order.fulfillmentStatus)}</span>
+                : <span className={`badge ${order.status === "paid" ? "badge-ok" : "badge-bad"}`}>{order.status}</span>}
+              <p className="mt-2 font-semibold">{formatMoney(Number(order.total), shop.settings.currency || "USD")}</p>
+            </div>
           </div>
           <div className="mt-4 space-y-2 text-sm">
             {(itemsByOrder.get(order.id) || []).map((item, index) => <div key={`${order.id}-${index}`} className="flex justify-between gap-4"><span className="text-[#52645a]">{item.name} <span className="text-[#849088]">× {item.qty}</span></span><span>{formatMoney(Number(item.price) * Number(item.qty), shop.settings.currency || "USD")}</span></div>)}

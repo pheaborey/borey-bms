@@ -4,6 +4,7 @@ import { sales as salesTable, customers, users } from "@/lib/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
+import { isWebsiteOrder } from "@/lib/web-orders";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,8 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const q = (await searchParams).q?.trim().toLowerCase() || "";
   const rows = await db().select({
     id: salesTable.id, number: salesTable.number, saleDate: salesTable.saleDate, total: salesTable.total,
-    status: salesTable.status, paymentMethod: salesTable.paymentMethod, customerName: customers.name, seller: users.fullName,
+    status: salesTable.status, fulfillmentStatus: salesTable.fulfillmentStatus, notes: salesTable.notes,
+    paymentMethod: salesTable.paymentMethod, customerName: customers.name, seller: users.fullName,
   }).from(salesTable)
     .leftJoin(customers, and(eq(salesTable.customerId, customers.id), eq(customers.storeId, user.storeId)))
     .leftJoin(users, and(eq(salesTable.userId, users.id), eq(users.storeId, user.storeId)))
@@ -27,7 +29,13 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       </tr></thead><tbody>
         {filtered.map(r => <tr key={r.id}>
           <td className="font-medium">{r.number}</td><td>{r.saleDate}</td><td>{r.customerName||"—"}</td><td>{r.seller||"—"}</td><td>{t(r.paymentMethod)}</td>
-          <td><span className={`badge ${r.status==="paid"?"badge-ok":"badge-bad"}`}>{t(r.status)}</span></td>
+          <td>{isWebsiteOrder(r.notes)
+            ? <div className="flex flex-col items-start gap-1">
+              <span className={`badge ${r.fulfillmentStatus === "completed" ? "badge-ok" : r.fulfillmentStatus === "cancelled" ? "badge-bad" : "badge-warn"}`}>{t(r.fulfillmentStatus)}</span>
+              <span className="text-xs text-[var(--muted)]">{t("sale_status")}: {t(r.status)}</span>
+            </div>
+            : <span className={`badge ${r.status==="paid"?"badge-ok":"badge-bad"}`}>{t(r.status)}</span>}
+          </td>
           <td className="text-right">{fmtMoney(r.total, settings)}</td>
           <td className="text-right"><Link href={`/sales/${r.id}`} className="btn btn-ghost">{t("view")}</Link></td>
         </tr>)}

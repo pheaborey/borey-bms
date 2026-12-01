@@ -135,6 +135,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ sto
     number: orderNumber,
     customerId,
     status: "pending",
+    fulfillmentStatus: "pending",
     saleDate: new Date().toISOString().slice(0, 10),
     subtotal,
     discount: 0,
