@@ -15,6 +15,7 @@ A modern, responsive Business Management System rebuilt from the original BoreyB
 - Settings (company, currency, language, theme, work hours)
 - Cloud backup export/restore (JSON) scoped to current store
 - Product catalogue
+- Public per-store storefront with live products/categories, cart, guest checkout, optional customer accounts, and order history
 
 ## Tech Stack
 
@@ -96,6 +97,7 @@ Open **`/setup`** on the deployed site. It checks the database URL, the connecti
 - **Product images** are stored as base64 in the database and served via `/api/products/[id]/image`.
 - **Backups** are JSON exports/imports for the current store (cloud adaptation of original SQLite backup).
 - **Multi-store**: stores are scoped by `store_id` in the same Postgres database. Admins can create/open stores from the Stores page.
+- **Storefronts**: admins can open a store's public shop from Stores → **View storefront**, or use `/shop/{store-id}`. Customer accounts are store-specific; guest checkout is also available. Website orders appear in Sales as pending, unpaid sales and do not count toward paid revenue.
 - Change the default admin password immediately after first login.
 
 ## Scripts

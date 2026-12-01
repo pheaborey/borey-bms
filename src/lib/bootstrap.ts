@@ -39,8 +39,10 @@ CREATE TABLE IF NOT EXISTS employees (
 );
 CREATE TABLE IF NOT EXISTS customers (
   id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), code text NOT NULL, name text NOT NULL,
-  phone text, email text, address text, company text, notes text, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(store_id, code)
+  phone text, email text, address text, company text, notes text, password_hash text, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(store_id, code)
 );
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS password_hash text;
+CREATE UNIQUE INDEX IF NOT EXISTS customers_store_account_email ON customers(store_id, lower(email)) WHERE password_hash IS NOT NULL AND email IS NOT NULL;
 CREATE TABLE IF NOT EXISTS suppliers (
   id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), code text NOT NULL, name text NOT NULL,
   phone text, email text, address text, company text, notes text, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(store_id, code)

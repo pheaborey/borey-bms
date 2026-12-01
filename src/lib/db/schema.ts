@@ -1,4 +1,5 @@
-import { pgTable, text, integer, real, boolean, timestamp, serial, primaryKey, unique, index } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { pgTable, text, integer, real, boolean, timestamp, serial, primaryKey, unique, uniqueIndex, index } from "drizzle-orm/pg-core";
 
 export const stores = pgTable("stores", {
   id: text("id").primaryKey(),
@@ -53,8 +54,12 @@ export const customers = pgTable("customers", {
   address: text("address"),
   company: text("company"),
   notes: text("notes"),
+  passwordHash: text("password_hash"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [unique("customers_store_code").on(t.storeId, t.code)]);
+}, (t) => [
+  unique("customers_store_code").on(t.storeId, t.code),
+  uniqueIndex("customers_store_account_email").on(t.storeId, sql`lower(${t.email})`).where(sql`${t.passwordHash} is not null and ${t.email} is not null`),
+]);
 
 export const suppliers = pgTable("suppliers", {
   id: serial("id").primaryKey(),
