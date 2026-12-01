@@ -1,36 +1,95 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BoreyBMS
 
-## Getting Started
+A modern, responsive Business Management System rebuilt from the original BoreyBMS (FastAPI/Jinja/SQLite) into **Next.js 16 (App Router, TypeScript, Tailwind 4)** for deployment on **Vercel** with **PostgreSQL (Neon)**.
 
-First, run the development server:
+## Features
+
+- Dashboard KPIs and 14-day sales trend
+- Users, employees, customers, suppliers
+- Categories, products (image upload), stock movements/adjustments
+- Purchases (create/receive/cancel), sales history, void, invoices/print
+- POS checkout with server-side totals, tax, stock checks
+- Expenses, reports with date range and CSV exports
+- Attendance roster, check-in/out/absent/leave, admin adjustment
+- Role permissions (admin/manager/cashier/staff), multi-store support
+- Settings (company, currency, language, theme, work hours)
+- Cloud backup export/restore (JSON) scoped to current store
+- Product catalogue
+
+## Tech Stack
+
+- Next.js 16 App Router, React 19, TypeScript
+- Tailwind CSS 4
+- Drizzle ORM + `@neondatabase/serverless` (Neon Postgres)
+- Auth: signed JWT cookie (`jose`) + `bcryptjs` (legacy PBKDF2 verify supported)
+
+## Local Development
+
+1. Install dependencies:
+
+```bash
+npm install
+```
+
+2. Create `.env.local`:
+
+```env
+DATABASE_URL="postgresql://USER:PASSWORD@HOST/DB?sslmode=require"
+SESSION_SECRET="replace-with-a-long-random-secret-at-least-32-chars"
+BMS_ADMIN_USERNAME="admin"
+BMS_ADMIN_PASSWORD="change-this-password"
+BMS_ADMIN_NAME="Administrator"
+BMS_ADMIN_EMAIL="admin@example.com"
+BMS_COMPANY_NAME="BoreyBMS"
+```
+
+3. Start dev server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. On first run, the app auto-bootstraps required tables and seeds the default store/admin if missing.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Database Setup (Neon)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Create a Neon Postgres database.
+2. Copy the connection string to `DATABASE_URL`.
+3. Either let the app auto-bootstrap on first request, or push schema explicitly:
 
-## Learn More
+```bash
+npx drizzle-kit push
+```
 
-To learn more about Next.js, take a look at the following resources:
+> The app includes runtime bootstrap (`ensureBootstrap`) for convenience on Vercel/Neon. For controlled migrations in production, prefer Drizzle migrations/push as part of deployment.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy to Vercel
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Push this project to Git.
+2. Import into Vercel.
+3. Set environment variables in Vercel Project Settings:
+   - `DATABASE_URL` - Neon Postgres connection string
+   - `SESSION_SECRET` - long random secret (32+ chars)
+   - `BMS_ADMIN_USERNAME`
+   - `BMS_ADMIN_PASSWORD`
+   - `BMS_ADMIN_NAME` (optional)
+   - `BMS_ADMIN_EMAIL` (optional)
+   - `BMS_COMPANY_NAME` (optional)
+4. Deploy.
 
-## Deploy on Vercel
+## Notes
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **No local SQLite/file DB**: all data is stored in Postgres.
+- **Product images** are stored as base64 in the database and served via `/api/products/[id]/image`.
+- **Backups** are JSON exports/imports for the current store (cloud adaptation of original SQLite backup).
+- **Multi-store**: stores are scoped by `store_id` in the same Postgres database. Admins can create/open stores from the Stores page.
+- Change the default admin password immediately after first login.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Scripts
+
+```bash
+npm run dev      # start dev server
+npm run build    # production build
+npm run start    # start production server
+npm run lint     # lint
+```

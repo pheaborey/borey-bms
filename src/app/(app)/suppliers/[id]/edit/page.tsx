@@ -1,0 +1,3 @@
+import { requireUser } from "@/lib/server"; import { db } from "@/lib/db"; import { suppliers } from "@/lib/db/schema"; import { and, eq } from "drizzle-orm"; import { notFound } from "next/navigation"; import { PageHeader } from "@/components/PageHeader"; import { SupplierForm } from "../../SupplierForm";
+export const dynamic="force-dynamic";
+export default async function EditSupplier({params}:{params:Promise<{id:string}>}){ const {user,t}=await requireUser("suppliers",true); const id=Number((await params).id); const [row]=await db().select().from(suppliers).where(and(eq(suppliers.id,id),eq(suppliers.storeId,user.storeId))); if(!row) notFound(); return <div><PageHeader title={t("edit_record",{name:t("supplier")})}/><SupplierForm initial={row}/></div>; }

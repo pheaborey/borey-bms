@@ -1,0 +1,3 @@
+import { requireUser } from "@/lib/server"; import { db } from "@/lib/db"; import { customers } from "@/lib/db/schema"; import { and, eq } from "drizzle-orm"; import { notFound } from "next/navigation"; import { PageHeader } from "@/components/PageHeader"; import { CustomerForm } from "../../CustomerForm";
+export const dynamic="force-dynamic";
+export default async function EditCustomer({ params }: { params: Promise<{id:string}> }){ const {user,t}=await requireUser("customers",true); const id=Number((await params).id); const [row]=await db().select().from(customers).where(and(eq(customers.id,id),eq(customers.storeId,user.storeId))); if(!row) notFound(); return <div><PageHeader title={t("edit_record",{name:t("customer")})}/><CustomerForm initial={row}/></div>; }

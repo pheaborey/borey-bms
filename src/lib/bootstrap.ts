@@ -1,0 +1,126 @@
+import { db } from "./db";
+import { stores, users, settings } from "./db/schema";
+import { eq } from "drizzle-orm";
+import { hashPassword } from "./auth";
+import { sql } from "drizzle-orm";
+
+let booted = false;
+
+const DDL = `
+CREATE TABLE IF NOT EXISTS stores (
+  id text PRIMARY KEY,
+  name text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS users (
+  id serial PRIMARY KEY,
+  store_id text NOT NULL REFERENCES stores(id),
+  username text NOT NULL,
+  password_hash text NOT NULL,
+  full_name text NOT NULL,
+  email text,
+  role text NOT NULL,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(store_id, username)
+);
+CREATE TABLE IF NOT EXISTS role_permissions (
+  store_id text NOT NULL REFERENCES stores(id),
+  role text NOT NULL,
+  perm text NOT NULL,
+  can_view boolean NOT NULL DEFAULT false,
+  can_write boolean NOT NULL DEFAULT false,
+  PRIMARY KEY(store_id, role, perm)
+);
+CREATE TABLE IF NOT EXISTS employees (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), code text NOT NULL, full_name text NOT NULL,
+  phone text, email text, department text, position text, salary real NOT NULL DEFAULT 0, hire_date text,
+  status text NOT NULL DEFAULT 'active', created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(store_id, code)
+);
+CREATE TABLE IF NOT EXISTS customers (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), code text NOT NULL, name text NOT NULL,
+  phone text, email text, address text, company text, notes text, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(store_id, code)
+);
+CREATE TABLE IF NOT EXISTS suppliers (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), code text NOT NULL, name text NOT NULL,
+  phone text, email text, address text, company text, notes text, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(store_id, code)
+);
+CREATE TABLE IF NOT EXISTS categories (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), name text NOT NULL, description text, UNIQUE(store_id, name)
+);
+CREATE TABLE IF NOT EXISTS products (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), sku text NOT NULL, name text NOT NULL,
+  category_id integer, cost real NOT NULL DEFAULT 0, price real NOT NULL DEFAULT 0, stock real NOT NULL DEFAULT 0,
+  unit text NOT NULL DEFAULT 'pcs', reorder_level real NOT NULL DEFAULT 5, description text, image_data text, image_mime text,
+  active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(store_id, sku)
+);
+CREATE TABLE IF NOT EXISTS stock_moves (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), product_id integer NOT NULL, kind text NOT NULL,
+  qty real NOT NULL, balance_after real NOT NULL, ref text, note text, user_id integer, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS purchase_orders (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), number text NOT NULL, supplier_id integer NOT NULL,
+  status text NOT NULL, order_date text NOT NULL, notes text, total real NOT NULL DEFAULT 0, user_id integer,
+  created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(store_id, number)
+);
+CREATE TABLE IF NOT EXISTS purchase_items (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), po_id integer NOT NULL, product_id integer NOT NULL,
+  qty real NOT NULL, cost real NOT NULL, line_total real NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sales (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), number text NOT NULL, customer_id integer,
+  status text NOT NULL, sale_date text NOT NULL, subtotal real NOT NULL, discount real NOT NULL DEFAULT 0,
+  tax_rate real NOT NULL DEFAULT 0, tax real NOT NULL DEFAULT 0, total real NOT NULL, paid real NOT NULL DEFAULT 0,
+  change_due real NOT NULL DEFAULT 0, payment_method text NOT NULL, notes text, user_id integer,
+  created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(store_id, number)
+);
+CREATE TABLE IF NOT EXISTS sale_items (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), sale_id integer NOT NULL, product_id integer NOT NULL,
+  name text NOT NULL, qty real NOT NULL, price real NOT NULL, cost real NOT NULL, line_total real NOT NULL
+);
+CREATE TABLE IF NOT EXISTS expenses (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), category text NOT NULL, amount real NOT NULL,
+  expense_date text NOT NULL, note text, user_id integer, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS attendance (
+  id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), employee_id integer NOT NULL, work_date text NOT NULL,
+  check_in text, check_out text, status text NOT NULL, note text, UNIQUE(store_id, employee_id, work_date)
+);
+CREATE TABLE IF NOT EXISTS settings (
+  store_id text NOT NULL REFERENCES stores(id), key text NOT NULL, value text NOT NULL, PRIMARY KEY(store_id, key)
+);
+`;
+
+export async function ensureBootstrap() {
+  if (booted) return;
+  const d = db();
+  // Create tables
+  for (const stmt of DDL.split(";").map(s => s.trim()).filter(Boolean)) {
+    await d.execute(sql.raw(stmt));
+  }
+  // Ensure default store
+  const [store] = await d.select().from(stores).where(eq(stores.id, "default"));
+  if (!store) {
+    await d.insert(stores).values({ id: "default", name: process.env.BMS_COMPANY_NAME || "BoreyBMS" });
+  }
+  // Ensure admin
+  const [admin] = await d.select().from(users).where(eq(users.storeId, "default"));
+  if (!admin) {
+    const username = (process.env.BMS_ADMIN_USERNAME || "admin").toLowerCase();
+    const password = process.env.BMS_ADMIN_PASSWORD || "admin12345";
+    await d.insert(users).values({
+      storeId: "default", username, passwordHash: await hashPassword(password),
+      fullName: process.env.BMS_ADMIN_NAME || "Administrator", email: process.env.BMS_ADMIN_EMAIL || null,
+      role: "admin", active: true,
+    });
+    const defaults: Record<string, string> = {
+      auth_generation: "0", language: "en", theme: "light", currency: "USD",
+      company_name: process.env.BMS_COMPANY_NAME || "BoreyBMS", company_address: "", company_phone: "", company_email: "",
+      tax_rate: "0", work_start: "09:00", work_end: "18:00", break_start: "12:00", break_end: "13:00",
+    };
+    for (const [k, v] of Object.entries(defaults)) {
+      await d.insert(settings).values({ storeId: "default", key: k, value: v }).onConflictDoNothing();
+    }
+  }
+  booted = true;
+}
