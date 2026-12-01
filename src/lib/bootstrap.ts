@@ -82,8 +82,8 @@ UPDATE sales SET fulfillment_status = 'pending'
 UPDATE sales SET status = 'paid', paid = total, change_due = 0
   WHERE fulfillment_status = 'completed' AND status = 'pending'
     AND notes LIKE 'Website order — pay on delivery or at pickup%';
-UPDATE sales SET status = 'cancelled', paid = 0, change_due = 0
-  WHERE fulfillment_status = 'cancelled' AND status = 'pending'
+UPDATE sales SET status = 'pending', paid = 0, change_due = 0
+  WHERE fulfillment_status <> 'completed'
     AND notes LIKE 'Website order — pay on delivery or at pickup%';
 CREATE TABLE IF NOT EXISTS sale_items (
   id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), sale_id integer NOT NULL, product_id integer NOT NULL,

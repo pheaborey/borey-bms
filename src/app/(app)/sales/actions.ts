@@ -22,23 +22,14 @@ export async function updateWebsiteOrderStatus(
   const [sale] = await db().select({
     id: sales.id,
     notes: sales.notes,
-    status: sales.status,
     fulfillmentStatus: sales.fulfillmentStatus,
     total: sales.total,
   }).from(sales).where(and(eq(sales.id, id), eq(sales.storeId, user.storeId)));
   if (!sale || !isWebsiteOrder(sale.notes)) return { error: t("not_website_order") };
 
-  if (status === "cancelled" && sale.status === "paid") {
-    return { error: t("paid_order_cannot_cancel") };
-  }
-
   const updates = status === "completed"
     ? { fulfillmentStatus: status, status: "paid", paid: Number(sale.total), changeDue: 0 }
-    : status === "cancelled"
-      ? { fulfillmentStatus: status, status: "cancelled", paid: 0, changeDue: 0 }
-      : sale.status === "cancelled"
-        ? { fulfillmentStatus: status, status: "pending", paid: 0, changeDue: 0 }
-        : { fulfillmentStatus: status };
+    : { fulfillmentStatus: status, status: "pending", paid: 0, changeDue: 0 };
   const [updated] = await db().update(sales).set(updates)
     .where(and(
       eq(sales.id, id),
