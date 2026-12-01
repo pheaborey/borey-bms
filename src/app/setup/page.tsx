@@ -70,14 +70,18 @@ export default async function SetupPage() {
               <div className="font-semibold mb-2">How to fix it</div>
               <ol className="list-decimal pl-5 space-y-2 text-sm">
                 <li>Open your Vercel project → <strong>Settings</strong> → <strong>Environment Variables</strong>.</li>
-                <li>Add <code className="font-mono">DATABASE_URL</code> with your Neon Postgres connection string (Neon dashboard → Connect → copy the pooled connection string).</li>
-                <li>Add <code className="font-mono">SESSION_SECRET</code> with any random text of 32+ characters.</li>
-                <li>Make sure both variables are enabled for the <strong>Production</strong> environment (Vercel does not apply new variables to existing deployments).</li>
+                {!env.database.configured && (
+                  <li>Add <code className="font-mono">DATABASE_URL</code> with your Neon Postgres connection string (Neon dashboard → Connect → copy the pooled connection string).</li>
+                )}
+                {env.database.configured && (!database.reachable || !database.bootstrapped) && (
+                  <li>Check the database itself: open the Neon dashboard, make sure the project is awake, and confirm the connection string is for an existing branch/database.</li>
+                )}
+                {!env.sessionSecret.valid && (
+                  <li>Add <code className="font-mono">SESSION_SECRET</code> with any random text of 32+ characters (changing it later signs everyone out).</li>
+                )}
+                <li>Make sure the variables are enabled for the <strong>Production</strong> environment (Vercel does not apply new variables to existing deployments).</li>
                 <li>Redeploy the project (Deployments → ⋯ → Redeploy), then reload this page.</li>
               </ol>
-              <p className="text-sm text-[var(--muted)] mt-3">
-                If the database is paused in Neon, open the Neon dashboard and wake the project first.
-              </p>
             </div>
 
             {database.error && (
