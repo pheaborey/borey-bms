@@ -30,7 +30,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
   const fulfillmentStatus = isWebsiteOrderStatus(sale.fulfillmentStatus)
     ? sale.fulfillmentStatus
     : "pending";
-  const canUpdateOrderStatus = can(user, "sales", true) && fulfillmentStatus !== "completed" && fulfillmentStatus !== "cancelled";
+  const canUpdateOrderStatus = can(user, "sales", true);
   return <div>
     <PageHeader title={sale.number} subtitle={t("sales")} actions={<div className="flex gap-2 flex-wrap"><Link href="/sales" className="btn btn-ghost">{t("back")}</Link><Link href={`/invoices/${sale.id}`} className="btn btn-ghost">{t("invoice")}</Link>{canVoid && <VoidSaleButton id={sale.id} label={t("void")} />}</div>} />
     <div className="grid md:grid-cols-3 gap-4 mb-6">

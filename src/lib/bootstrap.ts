@@ -79,6 +79,12 @@ CREATE TABLE IF NOT EXISTS sales (
 ALTER TABLE sales ADD COLUMN IF NOT EXISTS fulfillment_status text NOT NULL DEFAULT 'not_applicable';
 UPDATE sales SET fulfillment_status = 'pending'
   WHERE fulfillment_status = 'not_applicable' AND notes LIKE 'Website order — pay on delivery or at pickup%';
+UPDATE sales SET status = 'paid', paid = total, change_due = 0
+  WHERE fulfillment_status = 'completed' AND status = 'pending'
+    AND notes LIKE 'Website order — pay on delivery or at pickup%';
+UPDATE sales SET status = 'cancelled', paid = 0, change_due = 0
+  WHERE fulfillment_status = 'cancelled' AND status = 'pending'
+    AND notes LIKE 'Website order — pay on delivery or at pickup%';
 CREATE TABLE IF NOT EXISTS sale_items (
   id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), sale_id integer NOT NULL, product_id integer NOT NULL,
   name text NOT NULL, qty real NOT NULL, price real NOT NULL, cost real NOT NULL, line_total real NOT NULL
