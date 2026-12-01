@@ -5,7 +5,7 @@ import { savePermissions } from "./actions";
 type Row = { key: string; label: string; access: Record<string,{view:boolean;write:boolean}> };
 type Group = { group: string; items: Row[] };
 export function PermissionsForm({ groups, roles, labels }: { groups: Group[]; roles: string[]; labels: Record<string,string> }) {
-  const [state, action, pending] = useActionState(savePermissions, null as any);
+  const [state, action, pending] = useActionState(savePermissions, null);
   return <form action={action} className="space-y-6">
     {state?.ok && <div className="bg-green-50 text-green-700 p-3 rounded-lg text-sm">{labels.saved}</div>}
     {groups.map(g => <div key={g.group} className="card overflow-hidden">
