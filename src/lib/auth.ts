@@ -1,12 +1,15 @@
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
+import { sessionSecret, SECRET_ENV_NAMES } from "./env";
 
 const COOKIE = "bms_session";
 
 function secret() {
-  const s = process.env.SESSION_SECRET;
-  if (!s || s.length < 32) throw new Error("SESSION_SECRET must be at least 32 chars");
+  const s = sessionSecret();
+  if (!s) {
+    throw new Error(`Session secret is not configured. Set one of ${SECRET_ENV_NAMES.join(", ")} to a value of at least 32 characters.`);
+  }
   return new TextEncoder().encode(s);
 }
 

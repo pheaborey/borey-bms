@@ -1,10 +1,26 @@
+import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { LoginForm } from "./LoginForm";
+import { ensureBootstrap } from "@/lib/bootstrap";
+import { sessionSecret } from "@/lib/env";
+
+export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   const session = await getSession();
   if (session) redirect("/dashboard");
+
+  let setupProblem: string | null = null;
+  try {
+    await ensureBootstrap();
+  } catch {
+    setupProblem = "The database is not ready yet.";
+  }
+  if (!sessionSecret()) {
+    setupProblem = "The session secret is missing or shorter than 32 characters.";
+  }
+
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       <div className="hidden lg:flex flex-col justify-between p-10 bg-[#121816] text-white">
@@ -23,6 +39,15 @@ export default async function LoginPage() {
           <div className="card p-8">
             <h2 className="text-2xl font-semibold mb-1">Sign in</h2>
             <p className="text-[var(--muted)] mb-6 text-sm">Staff accounts only. Sign in to access your desk.</p>
+            {setupProblem && (
+              <div className="flash flash-bad mb-5 text-sm">
+                <div className="font-semibold">Setup incomplete</div>
+                <div className="mt-1">
+                  {setupProblem}{" "}
+                  <Link href="/setup" className="underline font-medium">Open setup details</Link>
+                </div>
+              </div>
+            )}
             <LoginForm />
           </div>
           <div className="card p-5 mt-4 text-sm text-[var(--muted)]">

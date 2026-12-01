@@ -67,7 +67,7 @@ npx drizzle-kit push
 
 1. Push this project to Git.
 2. Import into Vercel.
-3. Set environment variables in Vercel Project Settings:
+3. Set environment variables in Vercel Project Settings → **Production** (and Preview if used):
    - `DATABASE_URL` - Neon Postgres connection string
    - `SESSION_SECRET` - long random secret (32+ chars)
    - `BMS_ADMIN_USERNAME`
@@ -75,7 +75,20 @@ npx drizzle-kit push
    - `BMS_ADMIN_NAME` (optional)
    - `BMS_ADMIN_EMAIL` (optional)
    - `BMS_COMPANY_NAME` (optional)
-4. Deploy.
+4. Deploy (or **Redeploy** after adding/changing variables — Vercel does not apply new variables to existing deployments).
+
+The connection string can also come from any of these names, so Neon/Vercel integrations work without renaming:
+`POSTGRES_URL`, `POSTGRES_PRISMA_URL`, `NEON_DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `POSTGRES_URL_NON_POOLING`.
+The session secret can also come from `BMS_SESSION_SECRET` or `AUTH_SECRET`.
+
+## Troubleshooting a deployment
+
+Open **`/setup`** on the deployed site. It checks the database URL, the connection, the bootstrap tables, and the session secret, and prints the real error message (without secrets). **`/api/health`** returns the same report as JSON (HTTP 200 when ready, 503 otherwise).
+
+- `Database is not configured` → no connection string is visible in the running deployment. Add `DATABASE_URL` for the **Production** environment, then redeploy.
+- `The app is not fully configured` + a connection error → the Neon project may be paused/unreachable, or the string is for a deleted branch.
+- `Session secret is missing or shorter than 32 characters` → set `SESSION_SECRET` and redeploy.
+- If the login page shows a "Setup incomplete" banner, follow its link to `/setup`.
 
 ## Notes
 

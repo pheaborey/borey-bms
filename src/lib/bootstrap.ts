@@ -1,10 +1,10 @@
 import { db } from "./db";
 import { stores, users, settings } from "./db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { hashPassword } from "./auth";
-import { sql } from "drizzle-orm";
 
 let booted = false;
+let bootPromise: Promise<void> | null = null;
 
 const DDL = `
 CREATE TABLE IF NOT EXISTS stores (
@@ -91,36 +91,107 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 `;
 
-export async function ensureBootstrap() {
-  if (booted) return;
+const DDL_STATEMENTS = DDL.split(";").map((s) => s.trim()).filter(Boolean);
+
+// Postgres returns these when two serverless instances create the same object at the
+// same time. That is expected during a cold start on a fresh database, so ignore it.
+function isConcurrentDdlError(error: unknown) {
+  const e = error as any;
+  const code = String(e?.code ?? e?.cause?.code ?? "");
+  const message = String(e?.message ?? "");
+  if (["42P07", "42710", "23505", "42P16"].includes(code)) return true;
+  return /already exists|duplicate (table|object|key)|tuple concurrently updated/i.test(message);
+}
+
+async function runDdl() {
   const d = db();
-  // Create tables
-  for (const stmt of DDL.split(";").map(s => s.trim()).filter(Boolean)) {
-    await d.execute(sql.raw(stmt));
+  for (const stmt of DDL_STATEMENTS) {
+    try {
+      await d.execute(sql.raw(stmt));
+    } catch (error) {
+      if (isConcurrentDdlError(error)) continue;
+      throw error;
+    }
   }
-  // Ensure default store
-  const [store] = await d.select().from(stores).where(eq(stores.id, "default"));
-  if (!store) {
-    await d.insert(stores).values({ id: "default", name: process.env.BMS_COMPANY_NAME || "BoreyBMS" });
+
+  // Verify the schema is really usable (also catches a partially created database).
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      await d.select().from(settings).limit(1);
+      return;
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+    }
   }
-  // Ensure admin
+  throw new Error(
+    `Database tables are not ready after bootstrap: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+  );
+}
+
+async function seed() {
+  const d = db();
+
+  await d
+    .insert(stores)
+    .values({ id: "default", name: process.env.BMS_COMPANY_NAME || "BoreyBMS" })
+    .onConflictDoNothing();
+
   const [admin] = await d.select().from(users).where(eq(users.storeId, "default"));
   if (!admin) {
     const username = (process.env.BMS_ADMIN_USERNAME || "admin").toLowerCase();
     const password = process.env.BMS_ADMIN_PASSWORD || "admin12345";
-    await d.insert(users).values({
-      storeId: "default", username, passwordHash: await hashPassword(password),
-      fullName: process.env.BMS_ADMIN_NAME || "Administrator", email: process.env.BMS_ADMIN_EMAIL || null,
-      role: "admin", active: true,
-    });
-    const defaults: Record<string, string> = {
-      auth_generation: "0", language: "en", theme: "light", currency: "USD",
-      company_name: process.env.BMS_COMPANY_NAME || "BoreyBMS", company_address: "", company_phone: "", company_email: "",
-      tax_rate: "0", work_start: "09:00", work_end: "18:00", break_start: "12:00", break_end: "13:00",
-    };
-    for (const [k, v] of Object.entries(defaults)) {
-      await d.insert(settings).values({ storeId: "default", key: k, value: v }).onConflictDoNothing();
-    }
+    await d
+      .insert(users)
+      .values({
+        storeId: "default",
+        username,
+        passwordHash: await hashPassword(password),
+        fullName: process.env.BMS_ADMIN_NAME || "Administrator",
+        email: process.env.BMS_ADMIN_EMAIL || null,
+        role: "admin",
+        active: true,
+      })
+      .onConflictDoNothing();
   }
-  booted = true;
+
+  const defaults: Record<string, string> = {
+    auth_generation: "0",
+    language: "en",
+    theme: "light",
+    currency: "USD",
+    company_name: process.env.BMS_COMPANY_NAME || "BoreyBMS",
+    company_address: "",
+    company_phone: "",
+    company_email: "",
+    tax_rate: "0",
+    work_start: "09:00",
+    work_end: "18:00",
+    break_start: "12:00",
+    break_end: "13:00",
+  };
+  await d
+    .insert(settings)
+    .values(Object.entries(defaults).map(([key, value]) => ({ storeId: "default", key, value })))
+    .onConflictDoNothing();
+}
+
+async function bootstrap() {
+  await runDdl();
+  await seed();
+}
+
+export async function ensureBootstrap() {
+  if (booted) return;
+  if (!bootPromise) {
+    bootPromise = bootstrap()
+      .then(() => {
+        booted = true;
+      })
+      .finally(() => {
+        bootPromise = null;
+      });
+  }
+  await bootPromise;
 }
