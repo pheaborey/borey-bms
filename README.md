@@ -97,7 +97,7 @@ Open **`/setup`** on the deployed site. It checks the database URL, the connecti
 - **Product images** are stored as base64 in the database and served via `/api/products/[id]/image`.
 - **Backups** are JSON exports/imports for the current store (cloud adaptation of original SQLite backup).
 - **Multi-store**: stores are scoped by `store_id` in the same Postgres database. Admins can create/open stores from the Stores page.
-- **Storefronts**: admins can open a store's public shop from Stores → **View storefront**, or use `/shop/{store-id}`. Customer accounts are store-specific; guest checkout is also available. Website orders appear in Sales as pending and unpaid. Staff with Sales write access can update fulfillment status from the sale detail page; only Completed marks the sale paid and includes it in revenue. Any other status resets the sale and invoice to Pending and unpaid. These status changes do not adjust stock.
+- **Storefronts**: admins can open a store's public shop from Stores → **View storefront**, or use `/shop/{store-id}`. Customer accounts are store-specific; guest checkout is also available. Website orders appear in Sales as pending and unpaid. Staff with Sales write access can update fulfillment status from the sale detail page; only Completed marks the sale paid, includes it in revenue, and deducts inventory. Any other status resets the sale and invoice to Pending and unpaid; moving an order away from Completed restores inventory. Stock checks, updates, and movement records are applied together.
 - Change the default admin password immediately after first login.
 
 ## Scripts

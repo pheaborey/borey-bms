@@ -142,6 +142,7 @@ export const sales = pgTable("sales", {
   customerId: integer("customer_id"),
   status: text("status").notNull(),
   fulfillmentStatus: text("fulfillment_status").notNull().default("not_applicable"),
+  stockDeducted: boolean("stock_deducted").notNull().default(false),
   saleDate: text("sale_date").notNull(),
   subtotal: real("subtotal").notNull(),
   discount: real("discount").notNull().default(0),

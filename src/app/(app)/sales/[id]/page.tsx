@@ -44,7 +44,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
         <p className="text-sm text-[var(--muted)]">{t("order_status_hint")}</p>
       </div>
       {canUpdateOrderStatus
-        ? <WebsiteOrderStatusForm id={sale.id} status={fulfillmentStatus} statuses={WEBSITE_ORDER_STATUSES} labels={WEBSITE_ORDER_STATUSES.map(status => t(status))} saveLabel={t("save")} />
+        ? <WebsiteOrderStatusForm key={fulfillmentStatus} id={sale.id} status={fulfillmentStatus} statuses={WEBSITE_ORDER_STATUSES} labels={WEBSITE_ORDER_STATUSES.map(status => t(status))} saveLabel={t("save")} />
         : <span className={`badge ${fulfillmentStatus === "completed" ? "badge-ok" : fulfillmentStatus === "cancelled" ? "badge-bad" : "badge-warn"}`}>{t(fulfillmentStatus)}</span>}
     </div>}
     <div className="card mb-6"><div className="table-wrap"><table><thead><tr><th>{t("item")}</th><th className="text-right">{t("qty")}</th><th className="text-right">{t("price")}</th><th className="text-right">{t("line_total")}</th></tr></thead><tbody>

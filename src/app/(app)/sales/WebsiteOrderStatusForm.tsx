@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { updateWebsiteOrderStatus, type UpdateWebsiteOrderStatusState } from "./actions";
 
 export function WebsiteOrderStatusForm({
@@ -20,10 +20,11 @@ export function WebsiteOrderStatusForm({
     updateWebsiteOrderStatus,
     null,
   );
+  const [selectedStatus, setSelectedStatus] = useState(status);
 
   return <form action={action} className="flex flex-wrap items-start gap-2">
     <input type="hidden" name="id" value={id} />
-    <select name="fulfillmentStatus" defaultValue={status} className="select w-auto min-w-40">
+    <select name="fulfillmentStatus" value={selectedStatus} onChange={event => setSelectedStatus(event.target.value)} className="select w-auto min-w-40">
       {statuses.map((value, index) => <option key={value} value={value}>{labels[index]}</option>)}
     </select>
     <button className="btn btn-primary" disabled={pending}>{pending ? "..." : saveLabel}</button>

@@ -71,12 +71,14 @@ CREATE TABLE IF NOT EXISTS purchase_items (
 );
 CREATE TABLE IF NOT EXISTS sales (
   id serial PRIMARY KEY, store_id text NOT NULL REFERENCES stores(id), number text NOT NULL, customer_id integer,
-  status text NOT NULL, fulfillment_status text NOT NULL DEFAULT 'not_applicable', sale_date text NOT NULL, subtotal real NOT NULL, discount real NOT NULL DEFAULT 0,
+  status text NOT NULL, fulfillment_status text NOT NULL DEFAULT 'not_applicable', stock_deducted boolean NOT NULL DEFAULT false,
+  sale_date text NOT NULL, subtotal real NOT NULL, discount real NOT NULL DEFAULT 0,
   tax_rate real NOT NULL DEFAULT 0, tax real NOT NULL DEFAULT 0, total real NOT NULL, paid real NOT NULL DEFAULT 0,
   change_due real NOT NULL DEFAULT 0, payment_method text NOT NULL, notes text, user_id integer,
   created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(store_id, number)
 );
 ALTER TABLE sales ADD COLUMN IF NOT EXISTS fulfillment_status text NOT NULL DEFAULT 'not_applicable';
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS stock_deducted boolean NOT NULL DEFAULT false;
 UPDATE sales SET fulfillment_status = 'pending'
   WHERE fulfillment_status = 'not_applicable' AND notes LIKE 'Website order — pay on delivery or at pickup%';
 UPDATE sales SET status = 'paid', paid = total, change_due = 0
